@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>交通阻塞（黑羊白羊過河）互動模擬器</title>
+  <style>
+    :root {
+      --bg-color: #f7f5f0;
+      --card-bg: #ffffff;
+      --text-main: #2d3142;
+      --text-muted: #6c757d;
+      --left-team: #3b82f6;
+      --left-team-dark: #1d4ed8;
+      --right-team: #f97316;
+      --right-team-dark: #c2410c;
+      --slot-bg: #e9ecef;
+      --slot-border: #ced4da;
+      --accent: #10b981;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 920px;
+      background: var(--card-bg);
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+      padding: 28px 32px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      margin: 0 0 8px 0;
+      font-size: 1.8rem;
+      letter-spacing: 1px;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    /* 控制列 */
+    .controls-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: #f8f9fa;
+      padding: 14px 18px;
+      border-radius: 14px;
+      margin-bottom: 24px;
+    }
+
+    .mode-group, .action-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 16px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    .btn-mode {
+      background: #e2e8f0;
+      color: #475569;
+    }
+
+    .btn-mode.active {
+      background: #2d3142;
+      color: #ffffff;
+    }
+
+    .btn-reset {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+    .btn-reset:hover:not(:disabled) { background: #cbd5e1; }
+
+    .btn-undo {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .btn-undo:hover:not(:disabled) { background: #fde68a; }
+
+    .btn-solve {
+      background: var(--accent);
+      color: white;
+    }
+    .btn-solve:hover:not(:disabled) { background: #059669; }
+
+    .btn-stop {
+      background: var(--danger);
+      color: white;
+    }
+
+    /* 數據儀表板 */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+      text-align: center;
+    }
+
+    .stat-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .stat-label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
+
+    /* 遊戲軌道區 */
+    .board-wrapper {
+      background: #f1f5f9;
+      border-radius: 16px;
+      padding: 36px 16px 28px 16px;
+      margin-bottom: 20px;
+      position: relative;
+      overflow-x: auto;
+    }
+
+    .board {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      min-width: fit-content;
+      margin: 0 auto;
+    }
+
+    .slot {
+      width: 96px;
+      height: 112px;
+      background: var(--slot-bg);
+      border: 3px dashed var(--slot-border);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: all 0.25s ease;
+    }
+
+    .slot-index {
+      position: absolute;
+      bottom: -24px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .piece {
+      width: 78px;
+      height: 88px;
+      border-radius: 14px;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      user-select: none;
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.12);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+      position: relative;
+    }
+
+    .piece.left {
+      background: linear-gradient(135deg, var(--left-team), var(--left-team-dark));
+    }
+
+    .piece.right {
+      background: linear-gradient(135deg, var(--right-team), var(--right-team-dark));
+    }
+
+    .piece.movable {
+      cursor: pointer;
+    }
+
+    .piece.movable:hover {
+      transform: translateY(-6px) scale(1.04);
+      box-shadow: 0 10px 18px rgba(0, 0, 0, 0.18);
+    }
+
+    .piece.movable::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 17px;
+      border: 2.5px solid #10b981;
+      opacity: 0.75;
+      pointer-events: none;
+    }
+
+    .piece.locked {
+      cursor: not-allowed;
+      opacity: 0.88;
+    }
+
+    .piece-icon {
+      font-size: 1.5rem;
+      line-height: 1.1;
+    }
+
+    .piece-name {
+      font-size: 0.85rem;
+      margin-top: 2px;
+    }
+
+    .piece-dir {
+      font-size: 0.8rem;
+      background: rgba(255, 255, 255, 0.22);
+      padding: 1px 8px;
+      border-radius: 99px;
+      margin-top: 4px;
+    }
+
+    /* 狀態提示橫幅 */
+    .status-banner {
+      text-align: center;
+      padding: 14px 20px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 1.05rem;
+      margin-bottom: 20px;
+      transition: all 0.3s ease;
+    }
+
+    .status-normal {
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .status-stuck {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .status-win {
+      background: #d1fae5;
+      color: #065f46;
+      font-size: 1.15rem;
+    }
+
+    /* 底部規則與速度設定 */
+    .footer-panel {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 18px;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .rules-list {
+      margin: 0;
+      padding-left: 20px;
+      line-height: 1.65;
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #f8fafc;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+    }
+
+    select {
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      font-size: 0.9rem;
+    }
+
+    @media (max-width: 680px) {
+      .slot {
+        width: 52px;
+        height: 76px;
+      }
+      .piece {
+        width: 44px;
+        height: 64px;
+      }
+      .piece-name { display: none; }
+      .board { gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>🚦 交通阻塞（黑羊白羊過河）模擬器</h1>
+    <p>點擊有綠色外框的角色即可前進或跳躍，目標讓左右兩隊完全互換位置！</p>
+  </header>
+
+  <div class="controls-top">
+    <div class="mode-group">
+      <button id="btnMode4" class="btn-mode" onclick="setMode(2)">4 人簡化版（5 格）</button>
+      <button id="btnMode6" class="btn-mode active" onclick="setMode(3)">6 人標準版（7 格）</button>
+    </div>
+
+    <div class="action-group">
+      <button id="btnUndo" class="btn-undo" onclick="undoMove()" disabled>↩️ 上一步</button>
+      <button id="btnReset" class="btn-reset" onclick="resetGame()">🔄 重新開始</button>
+      <button id="btnSolve" class="btn-solve" onclick="startAutoSolve()">▶️ 自動演示解法</button>
+      <button id="btnStop" class="btn-stop" onclick="stopAutoSolve()" style="display:none;">⏹️ 停止演示</button>
+    </div>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat-box">
+      <div class="stat-label">目前步數</div>
+      <div class="stat-value" id="stepCount">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">理論最少步數 ($n^2+2n$)</div>
+      <div class="stat-value" id="minSteps">15</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">可移動人數</div>
+      <div class="stat-value" id="movableCount">2</div>
+    </div>
+  </div>
+
+  <div id="statusBanner" class="status-banner status-normal">
+    請點擊場上可移動的角色開始挑戰！
+  </div>
+
+  <div class="board-wrapper">
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="footer-panel">
+    <ul class="rules-list">
+      <li><strong>單向移動：</strong>藍隊（左）只能往<strong>右 ➔</strong>，橘隊（右）只能往<strong>左 ⬅</strong>，不可後退。</li>
+      <li><strong>兩種步法：</strong>前方為空位可「前進 1 格」；前方有 1 人且其後方為空位可「跨跳 1 人」。</li>
+      <li><strong>防卡死心法：</strong>優先讓能「跳躍」的人行動，避免同隊兩人提早相鄰貼死。</li>
+    </ul>
+
+    <div class="speed-control">
+      <label for="speedSelect">演示速度：</label>
+      <select id="speedSelect">
+        <option value="1100">慢速（講解用）</option>
+        <option value="650" selected>正常</option>
+        <option value="300">快速</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<script>
+  // n 代表每隊人數（n=2 為 4 人版，n=3 為 6 人版）
+  let teamSize = 3;
+  // 盤面陣列元素結構：{ team: 'L' | 'R', id: number } 或 null (代表空格)
+  let boardState = [];
+  let historyStack = [];
+  let autoTimer = null;
+
+  function initBoard(n) {
+    const arr = [];
+    for (let i = 1; i <= n; i++) {
+      arr.push({ team: 'L', id: i });
+    }
+    arr.push(null); // 中間空格
+    for (let i = 1; i <= n; i++) {
+      arr.push({ team: 'R', id: i });
+    }
+    return arr;
+  }
+
+  function setMode(n) {
+    stopAutoSolve();
+    teamSize = n;
+    document.getElementById('btnMode4').classList.toggle('active', n === 2);
+    document.getElementById('btnMode6').classList.toggle('active', n === 3);
+    resetGame();
+  }
+
+  function resetGame() {
+    stopAutoSolve();
+    boardState = initBoard(teamSize);
+    historyStack = [];
+    render();
+  }
+
+  // 計算某個索引位置的角色能移動到的目標索引，若無法移動回傳 -1
+  function getTargetIndex(state, index) {
+    const piece = state[index];
+    if (!piece) return -1;
+
+    const dir = piece.team === 'L' ? 1 : -1;
+    const step1 = index + dir;
+    const step2 = index + dir * 2;
+
+    // 1. 前方一格為空
+    if (step1 >= 0 && step1 < state.length && state[step1] === null) {
+      return step1;
+    }
+    // 2. 前方一格有人，且再前方一格為空（跳躍）
+    if (
+      step2 >= 0 &&
+      step2 < state.length &&
+      state[step1] !== null &&
+      state[step2] === null
+    ) {
+      return step2;
+    }
+    return -1;
+  }
+
+  function isWin(state) {
+    const n = teamSize;
+    // 左側 n 格必須全為 'R'
+    for (let i = 0; i < n; i++) {
+      if (!state[i] || state[i].team !== 'R') return false;
+    }
+    // 中間必須為 null
+    if (state[n] !== null) return false;
+    // 右側 n 格必須全為 'L'
+    for (let i = n + 1; i < state.length; i++) {
+      if (!state[i] || state[i].team !== 'L') return false;
+    }
+    return true;
+  }
+
+  function handlePieceClick(index) {
+    if (autoTimer) return; // 自動演示中禁止手動干擾
+    executeMove(index);
+  }
+
+  function executeMove(index) {
+    const target = getTargetIndex(boardState, index);
+    if (target === -1) return false;
+
+    // 紀錄歷史狀態供上一步使用
+    historyStack.push(boardState.map(item => (item ? { ...item } : null)));
+
+    // 執行移動
+    boardState[target] = boardState[index];
+    boardState[index] = null;
+
+    render();
+    return true;
+  }
+
+  function undoMove() {
+    if (autoTimer || historyStack.length === 0) return;
+    boardState = historyStack.pop();
+    render();
+  }
+
+  // 使用 BFS 演算法從「當前盤面」尋找通關的最短移動序列
+  function solveFromCurrentState() {
+    const serialize = st => st.map(p => (p ? p.team : '_')).join('');
+    const startKey = serialize(boardState);
+
+    if (isWin(boardState)) return [];
+
+    const queue = [{ state: boardState.map(p => (p ? { ...p } : null)), moves: [] }];
+    const visited = new Set([startKey]);
+
+    while (queue.length > 0) {
+      const current = queue.shift();
+
+      for (let i = 0; i < current.state.length; i++) {
+        const target = getTargetIndex(current.state, i);
+        if (target !== -1) {
+          const nextState = current.state.map(p => (p ? { ...p } : null));
+          nextState[target] = nextState[i];
+          nextState[i] = null;
+
+          const nextMoves = [...current.moves, i];
+          if (isWin(nextState)) {
+            return nextMoves;
+          }
+
+          const key = serialize(nextState);
+          if (!visited.has(key)) {
+            visited.add(key);
+            queue.push({ state: nextState, moves: nextMoves });
+          }
+        }
+      }
+    }
+    return null; // 當前盤面已死局無解
+  }
+
+  function startAutoSolve() {
+    if (autoTimer) return;
+
+    if (isWin(boardState)) {
+      resetGame();
+    }
+
+    const solutionMoves = solveFromCurrentState();
+    const banner = document.getElementById('statusBanner');
+
+    if (!solutionMoves) {
+      banner.className = 'status-banner status-stuck';
+      banner.textContent = '⚠️ 目前盤面已經陷入死局無解，請按「上一步」倒帶或「重新開始」後再試！';
+      return;
+    }
+
+    document.getElementById('btnSolve').style.display = 'none';
+    document.getElementById('btnStop').style.display = 'inline-flex';
+    document.getElementById('btnUndo').disabled = true;
+
+    let stepIdx = 0;
+    const speed = parseInt(document.getElementById('speedSelect').value, 10);
+
+    // 立即走第一步，之後依間隔執行
+    executeMove(solutionMoves[stepIdx++]);
+
+    if (stepIdx >= solutionMoves.length) {
+      stopAutoSolve();
+      return;
+    }
+
+    autoTimer = setInterval(() => {
+      if (stepIdx < solutionMoves.length) {
+        executeMove(solutionMoves[stepIdx++]);
+      } else {
+        stopAutoSolve();
+      }
+    }, speed);
+  }
+
+  function stopAutoSolve() {
+    if (autoTimer) {
+      clearInterval(autoTimer);
+      autoTimer = null;
+    }
+    document.getElementById('btnSolve').style.display = 'inline-flex';
+    document.getElementById('btnStop').style.display = 'none';
+    document.getElementById('btnUndo').disabled = historyStack.length === 0;
+  }
+
+  function render() {
+    const boardEl = document.getElementById('board');
+    boardEl.innerHTML = '';
+
+    let movableCount = 0;
+
+    boardState.forEach((piece, idx) => {
+      const slotEl = document.createElement('div');
+      slotEl.className = 'slot';
+
+      const indexLabel = document.createElement('div');
+      indexLabel.className = 'slot-index';
+      indexLabel.textContent = `格 ${idx + 1}`;
+      slotEl.appendChild(indexLabel);
+
+      if (piece) {
+        const target = getTargetIndex(boardState, idx);
+        const canMove = target !== -1;
+        if (canMove) movableCount++;
+
+        const pieceEl = document.createElement('div');
+        pieceEl.className = `piece ${piece.team === 'L' ? 'left' : 'right'} ${canMove ? 'movable' : 'locked'}`;
+        pieceEl.onclick = () => handlePieceClick(idx);
+
+        const isLeft = piece.team === 'L';
+        pieceEl.innerHTML = `
+          <div class="piece-icon">${isLeft ? '🐑' : '🐐'}</div>
+          <div class="piece-name">${isLeft ? '白羊' : '黑羊'} ${piece.id}</div>
+          <div class="piece-dir">${isLeft ? '右 ➔' : '⬅ 左'}</div>
+        `;
+        slotEl.appendChild(pieceEl);
+      }
+
+      boardEl.appendChild(slotEl);
+    });
+
+    // 更新數據
+    const steps = historyStack.length;
+    const minSteps = teamSize * teamSize + 2 * teamSize;
+    document.getElementById('stepCount').textContent = steps;
+    document.getElementById('minSteps').textContent = minSteps;
+    document.getElementById('movableCount').textContent = movableCount;
+
+    if (!autoTimer) {
+      document.getElementById('btnUndo').disabled = steps === 0;
+    }
+
+    // 更新狀態提示
+    const banner = document.getElementById('statusBanner');
+    if (isWin(boardState)) {
+      banner.className = 'status-banner status-win';
+      banner.textContent = `🎉 恭喜成功互換！總共花費 ${steps} 步（理論最少 ${minSteps} 步）`;
+    } else if (movableCount === 0) {
+      banner.className = 'status-banner status-stuck';
+      banner.textContent = '🚧 交通阻塞啦！場上已無人可移動，請按「上一步」倒帶觀察哪裡卡住了！';
+    } else {
+      banner.className = 'status-banner status-normal';
+      banner.textContent = autoTimer
+        ? '🤖 正在自動演示最佳解法中...'
+        : `目前有 ${movableCount} 位角色可以移動（綠色外框提示）。`;
+    }
+  }
+
+  // 初始化啟動
+  resetGame();
+</script>
+</body>
+</html>
